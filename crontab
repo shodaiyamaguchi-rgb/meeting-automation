@@ -11,17 +11,23 @@ CRON_TZ=Asia/Tokyo
 SHELL=/bin/bash
 
 # 会議の開催（カレンダー上の予定名 / JST）
-#   取締役mtg            月曜 10:00-11:00（週次）
+#   取締役週次定例        木曜 11:00-12:00（週次。月曜 10:00 から変更。2026-11-26 の回は木曜開催）
 #   経営レイヤー定例mtg   月曜 15:00-16:00（2026-08-24の回で隔週→週次に変更）
+#
+# 取締役週次定例が月曜から木曜へ移ったため、A-1 / B-1 / D-1 / D-2 と
+# 取締役週次定例のリトライを木曜基準へ移した。経営レイヤー定例（B-2 ＋ A-2 ＋ C）と
+# そのリトライは月曜・火曜のまま変えていない。
 
 # --- A-1 取締役週次定例：次回分の準備 -------------------------------------
-# 毎週金曜12:00。月曜開催の回に対して、金曜のうちにページを作ってSlackで依頼する。
-0 12 * * 5  cd /path/to/meeting-automation && ./run.sh board-weekly-prep
+# 毎週月曜12:00。木曜開催の回に対して、2営業日前にページを作ってSlackで依頼する。
+# 月曜開催だった頃の「金曜12:00」と同じ2営業日前の位置。開催前日（水曜）まで
+# 記入期間が取れるので、ここより後ろへは下げないこと。
+0 12 * * 1  cd /path/to/meeting-automation && ./run.sh board-weekly-prep
 
 # --- B-1 取締役週次定例：会議後の議事録生成 -------------------------------
-# 会議終了の1時間後。
-0 12 * * 1  cd /path/to/meeting-automation && ./run.sh board-weekly-minutes today
-# リトライは火曜08:00にまとめてある（下部を参照）。
+# 木曜12:00。会議終了の直後。
+0 12 * * 4  cd /path/to/meeting-automation && ./run.sh board-weekly-minutes today
+# リトライは金曜12:00にある（下部を参照）。
 
 # --- B-2 経営レイヤー定例：会議後の議事録生成 → A-2 ＋ C 次回分の準備 --------
 # 月曜17:00。B-2 の直後に A-2 を続けて回す。A-2 は B-2 が埋めた「前回の持ち帰り」
@@ -29,23 +35,26 @@ SHELL=/bin/bash
 0 17 * * 1  cd /path/to/meeting-automation && ./run.sh exec-layer-minutes today; ./run.sh exec-layer-prep today
 
 # --- D-1 取締役週次定例：執行役員レイヤーへの共有案と承認依頼 --------------
-# 月曜13:00。B-1（12:00）が議事録を生成した直後。案をオーナーへDMするだけで、
+# 木曜13:00。B-1（12:00）が議事録を生成した直後。案をオーナーへDMするだけで、
 # チャンネルへは投稿しない。
-0 13 * * 1  cd /path/to/meeting-automation && ./run.sh board-weekly-exec-digest today
+0 13 * * 4  cd /path/to/meeting-automation && ./run.sh board-weekly-exec-digest today
 
 # --- D-2 取締役週次定例：承認を確認して投稿 --------------------------------
-# 月曜18:00。承認が返っていれば本体を投稿し、続けてスレッドへ議論の内容を投稿する。
+# 木曜18:00。承認が返っていれば本体を投稿し、続けてスレッドへ議論の内容を投稿する。
 # 返っていなければ何もしない。承認の期限は17:30（D-1のDMにそう書いてある）。
-0 18 * * 1  cd /path/to/meeting-automation && ./run.sh board-weekly-exec-digest-post today
+0 18 * * 4  cd /path/to/meeting-automation && ./run.sh board-weekly-exec-digest-post today
 
-# --- リトライ（両会議まとめて） -------------------------------------------
-# 火曜12:00。文字起こしの生成が遅れて月曜の2本が空振りした場合に、前日分を拾う。
+# --- リトライ -------------------------------------------------------------
+# 文字起こしの生成が遅れて当日の処理が空振りした場合に、前日分を拾う。
 # 既にステータスが進んでいれば二重実行を避けて終了する。
-0 12 * * 2  cd /path/to/meeting-automation && ./run.sh board-weekly-minutes yesterday
+#
+# 取締役週次定例（木曜開催）は金曜12:00。
+0 12 * * 5  cd /path/to/meeting-automation && ./run.sh board-weekly-minutes yesterday
+# 経営レイヤー定例（月曜開催）は火曜12:15。
 15 12 * * 2 cd /path/to/meeting-automation && ./run.sh exec-layer-minutes yesterday; ./run.sh exec-layer-prep yesterday
 
 # D-1 / D-2 にリトライ枠は置かない。D-2 は対象日の当日を過ぎると投稿しないため、
-# 翌日に走らせても必ず空振りする。月曜17:30までに承認が間に合わなかった回は、
+# 翌日に走らせても必ず空振りする。木曜17:30までに承認が間に合わなかった回は、
 # その週は共有を見送る。どうしても出す場合は手で
 #   ./run.sh board-weekly-exec-digest-post <対象日>
 # を回し、本文の日付表記を確認したうえで投稿すること。

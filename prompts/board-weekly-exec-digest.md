@@ -2,7 +2,7 @@
 
 対象会議：`board-weekly`（取締役週次定例）
 設定：`config/meetings.json` の `meetings.board-weekly.exec_digest`
-実行タイミング：月曜 13:00（B-1 が議事録を生成した直後）
+実行タイミング：木曜 13:00（B-1 が議事録を生成した直後）
 
 取締役週次定例の議事録から、**執行役員レイヤーへ共有してよい範囲だけ**を抜き出した Slack 投稿案を作り、オーナー（`approval_dm_user_id`）へ DM で承認を求めてください。
 
